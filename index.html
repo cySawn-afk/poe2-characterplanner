@@ -230,15 +230,16 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
       <h3 class="bonus-act">Progress &amp; Resistance Penalty</h3>
       <input type="range" id="stageSlider" min="0" max="6" step="1" value="0" aria-label="Campaign progress stage">
       <p class="stage-label"><strong id="stageName"></strong><br><span class="stage-pen" id="stagePen"></span></p>
-      <p class="fineprint">Each act completed applies −10% to Fire, Cold and Lightning resistance, reaching −60% by endgame. Chaos resistance is unaffected. Stage-to-penalty mapping is approximate for the late steps — the banner shown in game when you enter a new area, or your character sheet, is the authority.</p>
+      <p class="fineprint">Per poe2wiki.net: −10% to Fire, Cold and Lightning resistance at the start of each new act after the first, reaching −60% by endgame. Chaos resistance is unaffected. Pick the act you are in — your in-game character sheet is the final authority.</p>
     </div>
     <div>
       <h3 class="bonus-act" style="margin-top:0">Permanent Bonuses Checklist</h3>
+      <p class="fineprint" style="margin:0 0 4px">Every choice reward can be swapped for free at a respecialisation NPC, so pick whichever fits your build today. Act VI grants no permanent bonuses.</p>
       <div id="bonusList"></div>
       <h3 class="bonus-act">Other / Newer-Patch Bonuses</h3>
-      <p class="fineprint" style="margin:0 0 4px">For rewards from later acts or future patches not listed above.</p>
+      <p class="fineprint" style="margin:0 0 4px">For rewards from future patches not listed above, or stat points you want folded in manually.</p>
       <div id="customBonuses"></div>
-      <p class="fineprint">Curated list reflects patch 0.5.0 sources; values can shift between patches.</p>
+      <p class="fineprint">Bonus list, stat vocabulary and resistance rules sourced from poe2wiki.net (1.0 act structure, December 2026 wiki state); values can shift between patches.</p>
     </div>
   </div>
 </section>
@@ -246,48 +247,102 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 <script>
 "use strict";
 
-/* ---------- Stat definitions ---------- */
+/* ---------- Stat definitions ----------
+   Stat vocabulary rebuilt from poe2wiki.net "List of modifiers for …" pages
+   (rings, amulets, belts, armour classes, foci, shields, sceptres,
+   quarterstaves, bows), December 2025 wiki state. `cat` drives the totals
+   sections; `grp` drives the dropdown grouping. */
 const STATS = [
-  { key: "str", label: "Strength", cat: "base", suffix: "" },
-  { key: "dex", label: "Dexterity", cat: "base", suffix: "" },
-  { key: "int", label: "Intelligence", cat: "base", suffix: "" },
-  { key: "allAttr", label: "All Attributes", cat: "base", suffix: "" },
-  { key: "life", label: "Maximum Life", cat: "combat", suffix: "" },
-  { key: "lifePct", label: "Increased Maximum Life", cat: "combat", suffix: "%" },
-  { key: "mana", label: "Maximum Mana", cat: "combat", suffix: "" },
-  { key: "manaPct", label: "Increased Maximum Mana", cat: "combat", suffix: "%" },
-  { key: "spirit", label: "Spirit", cat: "combat", suffix: "" },
-  { key: "accuracy", label: "Accuracy Rating", cat: "combat", suffix: "" },
-  { key: "physDmg", label: "Increased Physical Damage", cat: "combat", suffix: "%" },
-  { key: "eleDmg", label: "Increased Elemental Damage", cat: "combat", suffix: "%" },
-  { key: "spellDmg", label: "Increased Spell Damage", cat: "combat", suffix: "%" },
-  { key: "atkSpeed", label: "Increased Attack Speed", cat: "combat", suffix: "%" },
-  { key: "castSpeed", label: "Increased Cast Speed", cat: "combat", suffix: "%" },
-  { key: "critChance", label: "Increased Critical Hit Chance", cat: "combat", suffix: "%" },
-  { key: "critBonus", label: "Increased Critical Damage Bonus", cat: "combat", suffix: "%" },
-  { key: "moveSpeed", label: "Increased Movement Speed", cat: "combat", suffix: "%" },
-  { key: "manaRegen", label: "Increased Mana Regeneration", cat: "combat", suffix: "%" },
-  { key: "stunThresh", label: "Increased Stun Threshold", cat: "combat", suffix: "%" },
-  { key: "ailmentThresh", label: "Increased Elemental Ailment Threshold", cat: "combat", suffix: "%" },
-  { key: "charmCharges", label: "Increased Charm Charges Gained", cat: "combat", suffix: "%" },
-  { key: "charmDuration", label: "Increased Charm Duration", cat: "combat", suffix: "%" },
-  { key: "cooldownRate", label: "Increased Cooldown Recovery Rate", cat: "combat", suffix: "%" },
-  { key: "presenceAoE", label: "Increased Presence Area of Effect", cat: "combat", suffix: "%" },
-  { key: "globalDef", label: "Increased Global Defences", cat: "combat", suffix: "%" },
-  { key: "expGain", label: "Increased Experience Gain", cat: "combat", suffix: "%" },
-  { key: "attrPct", label: "Increased All Attributes", cat: "combat", suffix: "%" },
-  { key: "flaskMana", label: "Increased Mana Recovery from Flasks", cat: "combat", suffix: "%" },
-  { key: "flaskLife", label: "Increased Life Recovery from Flasks", cat: "combat", suffix: "%" },
-  { key: "lvlAll", label: "+ Level of All Skills", cat: "combat", suffix: "" },
-  { key: "lvlMelee", label: "+ Level of Melee Skills", cat: "combat", suffix: "" },
-  { key: "lvlProj", label: "+ Level of Projectile Skills", cat: "combat", suffix: "" },
-  { key: "lvlSpell", label: "+ Level of Spell Skills", cat: "combat", suffix: "" },
-  { key: "lvlMinion", label: "+ Level of Minion Skills", cat: "combat", suffix: "" },
-  { key: "fireRes", label: "Fire Resistance", cat: "res", suffix: "%" },
-  { key: "coldRes", label: "Cold Resistance", cat: "res", suffix: "%" },
-  { key: "lightRes", label: "Lightning Resistance", cat: "res", suffix: "%" },
-  { key: "chaosRes", label: "Chaos Resistance", cat: "res", suffix: "%" },
-  { key: "allRes", label: "All Elemental Resistances", cat: "res", suffix: "%" },
+  // Attributes
+  { key: "str", label: "Strength", cat: "base", grp: "Attributes", suffix: "" },
+  { key: "dex", label: "Dexterity", cat: "base", grp: "Attributes", suffix: "" },
+  { key: "int", label: "Intelligence", cat: "base", grp: "Attributes", suffix: "" },
+  { key: "allAttr", label: "All Attributes", cat: "base", grp: "Attributes", suffix: "" },
+  // Life & Mana
+  { key: "life", label: "Maximum Life", cat: "combat", grp: "Life & Mana", suffix: "" },
+  { key: "lifePct", label: "Increased Maximum Life", cat: "combat", grp: "Life & Mana", suffix: "%" },
+  { key: "lifeRegen", label: "Life Regeneration per second", cat: "combat", grp: "Life & Mana", suffix: "" },
+  { key: "mana", label: "Maximum Mana", cat: "combat", grp: "Life & Mana", suffix: "" },
+  { key: "manaPct", label: "Increased Maximum Mana", cat: "combat", grp: "Life & Mana", suffix: "%" },
+  { key: "manaRegen", label: "Increased Mana Regeneration Rate", cat: "combat", grp: "Life & Mana", suffix: "%" },
+  // Defences
+  { key: "es", label: "Maximum Energy Shield", cat: "combat", grp: "Defences", suffix: "" },
+  { key: "esPct", label: "Increased Energy Shield", cat: "combat", grp: "Defences", suffix: "%" },
+  { key: "esRecharge", label: "Increased Energy Shield Recharge Rate", cat: "combat", grp: "Defences", suffix: "%" },
+  { key: "armour", label: "Armour", cat: "combat", grp: "Defences", suffix: "" },
+  { key: "armourPct", label: "Increased Armour", cat: "combat", grp: "Defences", suffix: "%" },
+  { key: "evasion", label: "Evasion Rating", cat: "combat", grp: "Defences", suffix: "" },
+  { key: "evasionPct", label: "Increased Evasion Rating", cat: "combat", grp: "Defences", suffix: "%" },
+  { key: "spirit", label: "Spirit", cat: "combat", grp: "Defences", suffix: "" },
+  { key: "spiritPct", label: "Increased Spirit", cat: "combat", grp: "Defences", suffix: "%" },
+  { key: "globalDef", label: "Increased Global Defences", cat: "combat", grp: "Defences", suffix: "%" },
+  { key: "blockChance", label: "Increased Block Chance", cat: "combat", grp: "Defences", suffix: "%" },
+  { key: "physReduction", label: "Additional Physical Damage Reduction", cat: "combat", grp: "Defences", suffix: "%" },
+  { key: "thorns", label: "Physical Thorns Damage (avg)", cat: "combat", grp: "Defences", suffix: "" },
+  { key: "stunThreshFlat", label: "Stun Threshold", cat: "combat", grp: "Defences", suffix: "" },
+  { key: "stunThresh", label: "Increased Stun Threshold", cat: "combat", grp: "Defences", suffix: "%" },
+  { key: "ailmentThresh", label: "Increased Elemental Ailment Threshold", cat: "combat", grp: "Defences", suffix: "%" },
+  // Offence
+  { key: "physDmg", label: "Increased Physical Damage", cat: "combat", grp: "Offence", suffix: "%" },
+  { key: "eleDmg", label: "Increased Elemental Damage with Attacks", cat: "combat", grp: "Offence", suffix: "%" },
+  { key: "spellDmg", label: "Increased Spell Damage", cat: "combat", grp: "Offence", suffix: "%" },
+  { key: "fireDmg", label: "Increased Fire Damage", cat: "combat", grp: "Offence", suffix: "%" },
+  { key: "coldDmg", label: "Increased Cold Damage", cat: "combat", grp: "Offence", suffix: "%" },
+  { key: "lightDmg", label: "Increased Lightning Damage", cat: "combat", grp: "Offence", suffix: "%" },
+  { key: "chaosDmg", label: "Increased Chaos Damage", cat: "combat", grp: "Offence", suffix: "%" },
+  { key: "addedPhys", label: "Added Physical Damage (avg)", cat: "combat", grp: "Offence", suffix: "" },
+  { key: "addedFire", label: "Added Fire Damage (avg)", cat: "combat", grp: "Offence", suffix: "" },
+  { key: "addedCold", label: "Added Cold Damage (avg)", cat: "combat", grp: "Offence", suffix: "" },
+  { key: "addedLight", label: "Added Lightning Damage (avg)", cat: "combat", grp: "Offence", suffix: "" },
+  { key: "accuracy", label: "Accuracy Rating", cat: "combat", grp: "Offence", suffix: "" },
+  { key: "atkSpeed", label: "Increased Attack Speed", cat: "combat", grp: "Offence", suffix: "%" },
+  { key: "castSpeed", label: "Increased Cast Speed", cat: "combat", grp: "Offence", suffix: "%" },
+  { key: "skillSpeed", label: "Increased Skill Speed", cat: "combat", grp: "Offence", suffix: "%" },
+  { key: "critChance", label: "Increased Critical Hit Chance", cat: "combat", grp: "Offence", suffix: "%" },
+  { key: "critBonus", label: "Increased Critical Damage Bonus", cat: "combat", grp: "Offence", suffix: "%" },
+  { key: "moveSpeed", label: "Increased Movement Speed", cat: "combat", grp: "Offence", suffix: "%" },
+  // Skill levels
+  { key: "lvlAll", label: "+ Level of All Skills", cat: "combat", grp: "Skill Levels", suffix: "" },
+  { key: "lvlMelee", label: "+ Level of All Melee Skills", cat: "combat", grp: "Skill Levels", suffix: "" },
+  { key: "lvlProj", label: "+ Level of All Projectile Skills", cat: "combat", grp: "Skill Levels", suffix: "" },
+  { key: "lvlSpell", label: "+ Level of All Spell Skills", cat: "combat", grp: "Skill Levels", suffix: "" },
+  { key: "lvlMinion", label: "+ Level of All Minion Skills", cat: "combat", grp: "Skill Levels", suffix: "" },
+  // Leech & recovery
+  { key: "lifeLeech", label: "Leech % of Physical Damage as Life", cat: "combat", grp: "Leech & Recovery", suffix: "%" },
+  { key: "manaLeech", label: "Leech % of Physical Damage as Mana", cat: "combat", grp: "Leech & Recovery", suffix: "%" },
+  { key: "lifeOnKill", label: "Life per Enemy Killed", cat: "combat", grp: "Leech & Recovery", suffix: "" },
+  { key: "manaOnKill", label: "Mana per Enemy Killed", cat: "combat", grp: "Leech & Recovery", suffix: "" },
+  { key: "lifeOnHit", label: "Life per Enemy Hit", cat: "combat", grp: "Leech & Recovery", suffix: "" },
+  { key: "lifeRecoup", label: "Damage taken Recouped as Life", cat: "combat", grp: "Leech & Recovery", suffix: "%" },
+  { key: "manaRecoup", label: "Damage taken Recouped as Mana", cat: "combat", grp: "Leech & Recovery", suffix: "%" },
+  // Minions & allies
+  { key: "minionLife", label: "Minions: Increased Maximum Life", cat: "combat", grp: "Minions & Allies", suffix: "%" },
+  { key: "allyDmg", label: "Allies in Presence: Increased Damage", cat: "combat", grp: "Minions & Allies", suffix: "%" },
+  { key: "presenceAoE", label: "Increased Presence Area of Effect", cat: "combat", grp: "Minions & Allies", suffix: "%" },
+  // Utility
+  { key: "rarity", label: "Increased Rarity of Items found", cat: "combat", grp: "Utility", suffix: "%" },
+  { key: "cooldownRate", label: "Increased Cooldown Recovery Rate", cat: "combat", grp: "Utility", suffix: "%" },
+  { key: "expGain", label: "Increased Experience Gain", cat: "combat", grp: "Utility", suffix: "%" },
+  { key: "attrPct", label: "Increased All Attributes", cat: "combat", grp: "Utility", suffix: "%" },
+  { key: "attrReq", label: "Reduced Attribute Requirements", cat: "combat", grp: "Utility", suffix: "%" },
+  { key: "charmCharges", label: "Increased Charm Charges Gained", cat: "combat", grp: "Utility", suffix: "%" },
+  { key: "charmDuration", label: "Increased Charm Effect Duration", cat: "combat", grp: "Utility", suffix: "%" },
+  { key: "charmSlot", label: "Charm Slots", cat: "combat", grp: "Utility", suffix: "" },
+  { key: "flaskCharges", label: "Increased Flask Charges Gained", cat: "combat", grp: "Utility", suffix: "%" },
+  { key: "flaskLife", label: "Increased Flask Life Recovery Rate", cat: "combat", grp: "Utility", suffix: "%" },
+  { key: "flaskMana", label: "Increased Flask Mana Recovery Rate", cat: "combat", grp: "Utility", suffix: "%" },
+  // Resistances
+  { key: "fireRes", label: "Fire Resistance", cat: "res", grp: "Resistances", suffix: "%" },
+  { key: "coldRes", label: "Cold Resistance", cat: "res", grp: "Resistances", suffix: "%" },
+  { key: "lightRes", label: "Lightning Resistance", cat: "res", grp: "Resistances", suffix: "%" },
+  { key: "chaosRes", label: "Chaos Resistance", cat: "res", grp: "Resistances", suffix: "%" },
+  { key: "allRes", label: "All Elemental Resistances", cat: "res", grp: "Resistances", suffix: "%" },
+  // Maximum resistances (raise the 75% cap, hard cap 90%)
+  { key: "maxFireRes", label: "Maximum Fire Resistance", cat: "res", grp: "Maximum Resistances", suffix: "%" },
+  { key: "maxColdRes", label: "Maximum Cold Resistance", cat: "res", grp: "Maximum Resistances", suffix: "%" },
+  { key: "maxLightRes", label: "Maximum Lightning Resistance", cat: "res", grp: "Maximum Resistances", suffix: "%" },
+  { key: "maxChaosRes", label: "Maximum Chaos Resistance", cat: "res", grp: "Maximum Resistances", suffix: "%" },
+  { key: "maxAllRes", label: "All Maximum Elemental Resistances", cat: "res", grp: "Maximum Resistances", suffix: "%" },
 ];
 const STAT_MAP = Object.fromEntries(STATS.map(s => [s.key, s]));
 
@@ -305,46 +360,69 @@ const SET1_SLOTS = [{ id: "main1", label: "Main Hand" }, { id: "off1", label: "O
 const SET2_SLOTS = [{ id: "main2", label: "Main Hand" }, { id: "off2", label: "Off Hand" }];
 const ALL_SLOTS = [...SHARED_SLOTS, ...SET1_SLOTS, ...SET2_SLOTS];
 const RES_CAP = 75;
+const RES_HARD_CAP = 90;
 const STORE_KEY = "poe2GearLedger.v1";
 
 /* ---------- Campaign data ---------- */
+// poe2wiki.net: −10% to elemental resistances at the start of each new act
+// after the first, reaching a cumulative −60% by endgame. Chaos unaffected.
 const STAGES = [
-  { name: "Campaign start", pen: 0 },
-  { name: "Act I complete", pen: 10 },
-  { name: "Act II complete", pen: 20 },
-  { name: "Act III complete", pen: 30 },
-  { name: "Act IV complete", pen: 40 },
-  { name: "Interludes (late campaign)", pen: 50 },
+  { name: "Act I", pen: 0 },
+  { name: "Act II", pen: 10 },
+  { name: "Act III", pen: 20 },
+  { name: "Act IV", pen: 30 },
+  { name: "Act V", pen: 40 },
+  { name: "Act VI", pen: 50 },
   { name: "Endgame", pen: 60 },
 ];
 
+/* Rebuilt from poe2wiki.net "Permanent character bonuses" (Quest item /
+   Character class pages, December 2026 wiki state, 1.0 act structure).
+   Per the wiki, every choice bonus can be reallocated for free at a
+   respecialisation NPC — none of the choices are permanent. Act VI grants
+   no permanent bonuses. */
 const BONUSES = [
-  { id: "beira", act: "Act I", name: "Beira of the Rotten Pack", effect: "+10% Cold Resistance", apply: { coldRes: 10 } },
-  { id: "candlemass", act: "Act I", name: "Candlemass, the Living Rite", effect: "+20 Maximum Life", apply: { life: 20 } },
-  { id: "king", act: "Act I", name: "The King in the Mist (Freythorn rituals)", effect: "+30 Spirit", apply: { spirit: 30 } },
-  { id: "garukhan", act: "Act II", name: "Sisters of Garukhan shrine", effect: "+10% Lightning Resistance", apply: { lightRes: 10 } },
-  { id: "titan", act: "Act II", name: "Titan altar (Kabala + Sun Clan relics)", choice: [
-    { id: "charm", label: "30% increased Charm Charges gained", apply: { charmCharges: 30 } },
-    { id: "charmdur", label: "30% increased Charm Duration", apply: { charmDuration: 30 } },
+  { id: "beira", act: "Act I", name: "Head of the Winter Wolf (Beira of the Rotten Pack)", effect: "+10% Cold Resistance", apply: { coldRes: 10 } },
+  { id: "king", act: "Act I", name: "Gembloom Skull (The King in the Mists, Freythorn)", effect: "+30 Spirit", apply: { spirit: 30 } },
+  { id: "candlemass", act: "Act I", name: "Candlemass' Essence (Candlemass, the Living Rite)", effect: "+20 Maximum Life", apply: { life: 20 } },
+  { id: "titan", act: "Act II", name: "Ancient Vows (Valley of the Titans)", choice: [
+    { id: "charm", label: "30% increased Charm Charges gained + 1 Charm Slot", apply: { charmCharges: 30, charmSlot: 1 } },
+    { id: "charmdur", label: "30% increased Charm Effect Duration + 1 Charm Slot", apply: { charmDuration: 30, charmSlot: 1 } },
   ]},
-  { id: "blackjaw", act: "Act III", name: "Blackjaw, the Remnant", effect: "+10% Fire Resistance", apply: { fireRes: 10 } },
-  { id: "ignagduk", act: "Act III", name: "Ignagduk, the Bog Witch", effect: "+30 Spirit", apply: { spirit: 30 } },
-  { id: "venom", act: "Act III", name: "Venom Draught (Servi — choice is permanent!)", choice: [
-    { id: "stun", label: "25% increased Stun Threshold", apply: { stunThresh: 25 } },
-    { id: "ailment", label: "30% increased Elemental Ailment Threshold", apply: { ailmentThresh: 30 } },
-    { id: "regen", label: "25% increased Mana Regeneration Rate", apply: { manaRegen: 25 } },
+  { id: "garukhan", act: "Act II", name: "Sisters of Garukhan (The Spires of Deshar)", effect: "+10% Lightning Resistance", apply: { lightRes: 10 } },
+  { id: "venom", act: "Act III", name: "Corpse-snake Venom (The Venom Crypts)", choice: [
+    { id: "stun", label: "Draught of Stone — 25% increased Stun Threshold", apply: { stunThresh: 25 } },
+    { id: "ailment", label: "Draught of the Veil — 30% increased Elemental Ailment Threshold", apply: { ailmentThresh: 30 } },
+    { id: "regen", label: "Draught of Clarity — 25% increased Mana Regeneration Rate", apply: { manaRegen: 25 } },
   ]},
-  { id: "molten", act: "Interludes", name: "Molten One's Gift (Skullmaw Stairway shrine)", effect: "+5% increased Maximum Life", apply: { lifePct: 5 } },
-  { id: "pillars", act: "Interludes", name: "Seven Pillars of Qimah (swappable)", choice: [
-    { id: "kochai", label: "Kochai's Boon — +5 to All Attributes", apply: { allAttr: 5 } },
-    { id: "halani", label: "Halani's Boon — 12% increased Cooldown Recovery Rate", apply: { cooldownRate: 12 } },
-    { id: "galai", label: "Galai's Boon — 20% increased Presence Area of Effect", apply: { presenceAoE: 20 } },
-    { id: "ahkeli", label: "Ahkeli's Boon — 15% increased Global Defences", apply: { globalDef: 15 } },
-    { id: "orbala", label: "Orbala's Boon — 3% increased Movement Speed", apply: { moveSpeed: 3 } },
-    { id: "tabana", label: "Tabana's Boon — +5% to Elemental Resistances", apply: { allRes: 5 } },
-    { id: "alima", label: "Alima's Disgrace — 5% increased Experience Gain, all other boons inverted", apply: { expGain: 5, allRes: -5, moveSpeed: -3, globalDef: -15, presenceAoE: -20, cooldownRate: -12, attrPct: -5 } },
+  { id: "blackjaw", act: "Act III", name: "The Flame Core (Blackjaw, the Remnant)", effect: "+10% Fire Resistance", apply: { fireRes: 10 } },
+  { id: "ignagduk", act: "Act III", name: "Gemrot Skull (Ignagduk, the Bog Witch)", effect: "+30 Spirit", apply: { spirit: 30 } },
+  { id: "justice", act: "Act IV", name: "Goddess of Justice (Abandoned Prison)", choice: [
+    { id: "flaskmana", label: "30% increased Mana Recovery from Flasks", apply: { flaskMana: 30 } },
+    { id: "flasklife", label: "30% increased Life Recovery from Flasks", apply: { flaskLife: 30 } },
   ]},
-  { id: "lythara", act: "Interludes", name: "Lythara, the Wayward Spear (Kriar Village)", effect: "+40 Spirit", apply: { spirit: 40 } },
+  { id: "navali", act: "Act IV", name: "Navali's Rest (Eye of Hinekora)", effect: "+5% increased Maximum Mana", apply: { manaPct: 5 } },
+  { id: "sharkfin", act: "Act IV", name: "Shark Fin (Great White One)", choice: [
+    { id: "kaom", label: "Kaom's Lesson — 30% increased Global Armour, Evasion and Energy Shield", apply: { globalDef: 30 } },
+    { id: "rakiata", label: "Rakiata's Lesson — Armour applies 15% to Elemental, Deflection from Evasion, faster ES recharge start (not summed)", apply: {} },
+  ]},
+  { id: "ngamahu", act: "Act IV", name: "Tattoo of Ngamahu (Halls of the Dead)", choice: [
+    { id: "str", label: "+5 Strength", apply: { str: 5 } },
+    { id: "fire", label: "+5% Fire Resistance", apply: { fireRes: 5 } },
+  ]},
+  { id: "tawhoa", act: "Act IV", name: "Tattoo of Tawhoa (Halls of the Dead)", choice: [
+    { id: "dex", label: "+5 Dexterity", apply: { dex: 5 } },
+    { id: "light", label: "+5% Lightning Resistance", apply: { lightRes: 5 } },
+  ]},
+  { id: "tasalio", act: "Act IV", name: "Tattoo of Tasalio (Halls of the Dead)", choice: [
+    { id: "int", label: "+5 Intelligence", apply: { int: 5 } },
+    { id: "cold", label: "+5% Cold Resistance", apply: { coldRes: 5 } },
+  ]},
+  { id: "vial", act: "Act V", name: "Mysterious Vial (The Cisterns)", effect: "+5% increased Maximum Life", apply: { lifePct: 5 } },
+  { id: "gemcrust", act: "Act V", name: "Gemcrust Skull (Heart of the Blight)", effect: "+40 Spirit", apply: { spirit: 40 } },
+  { id: "medved", act: "Endgame (rare Expedition boons)", name: "Medved's Boon (10-rune Verisium Remnant)", effect: "+5% increased Maximum Life and Mana", apply: { lifePct: 5, manaPct: 5 } },
+  { id: "uhtred", act: "Endgame (rare Expedition boons)", name: "Uhtred's Boon (10-rune Verisium Remnant)", effect: "+10 Spirit", apply: { spirit: 10 } },
+  { id: "vorana", act: "Endgame (rare Expedition boons)", name: "Vorana's Boon (10-rune Verisium Remnant)", effect: "+5% All Elemental Resistances", apply: { allRes: 5 } },
 ];
 const BONUS_MAP = Object.fromEntries(BONUSES.map(b => [b.id, b]));
 const CUSTOM_COUNT = 4;
@@ -360,7 +438,7 @@ let state = {
   campaign: {
     stage: 0,
     bonuses: {},                       // { bonusId: true }
-    choices: { titan: "charm", venom: "stun", pillars: "kochai" },
+    choices: { titan: "charm", venom: "stun", justice: "flaskmana", sharkfin: "kaom", ngamahu: "str", tasalio: "int", tawhoa: "dex" },
     custom: Array.from({ length: CUSTOM_COUNT }, () => ({ stat: "", value: "" })),
   },
 };
@@ -470,6 +548,7 @@ function computeTotals() {
   }
 
   const pen = STAGES[state.campaign.stage].pen;
+  const cap = k => Math.min(RES_HARD_CAP, RES_CAP + t[k] + (k === "maxChaosRes" ? 0 : t.maxAllRes));
   return {
     raw: t,
     pen,
@@ -480,19 +559,26 @@ function computeTotals() {
       light: t.lightRes + t.allRes - pen,
       chaos: t.chaosRes, // campaign penalty does not apply to chaos
     },
+    caps: {
+      fire: cap("maxFireRes"),
+      cold: cap("maxColdRes"),
+      light: cap("maxLightRes"),
+      chaos: cap("maxChaosRes"),
+    },
   };
 }
 
 /* ---------- Rendering: campaign panel ---------- */
 function statOptions(selected) {
-  const group = (label, cat) =>
-    `<optgroup label="${label}">` +
-    STATS.filter(s => s.cat === cat)
-      .map(s => `<option value="${s.key}" ${s.key === selected ? "selected" : ""}>${esc(s.label)}</option>`)
-      .join("") +
-    `</optgroup>`;
+  const groups = [...new Set(STATS.map(s => s.grp))];
   return `<option value="">— choose stat —</option>` +
-    group("Base Stats", "base") + group("Combat Stats", "combat") + group("Resistances", "res");
+    groups.map(g =>
+      `<optgroup label="${esc(g)}">` +
+      STATS.filter(s => s.grp === g)
+        .map(s => `<option value="${s.key}" ${s.key === selected ? "selected" : ""}>${esc(s.label)}</option>`)
+        .join("") +
+      `</optgroup>`
+    ).join("");
 }
 
 function renderStage() {
@@ -581,17 +667,19 @@ function renderGear() {
 }
 
 /* ---------- Rendering: totals ---------- */
-function resBarHTML(label, tone, value) {
-  const over = value - RES_CAP;
-  const pct = Math.max(0, Math.min(100, (Math.min(value, RES_CAP) / RES_CAP) * 100));
+function resBarHTML(label, tone, value, cap) {
+  const over = value - cap;
+  const pct = Math.max(0, Math.min(100, (Math.min(value, cap) / cap) * 100));
   const note = over > 0
     ? `<em> (+${round(over)} over)</em>`
-    : `<em> (${round(RES_CAP - value)} to cap)</em>`;
+    : over === 0 ? `<em> (capped)</em>`
+    : `<em> (${round(cap - value)} to cap)</em>`;
+  const capNote = cap !== RES_CAP ? `<em> / cap ${cap}%</em>` : "";
   const negClass = value < 0 ? " neg" : "";
   return `<div class="res ${tone}">
     <div class="res-top">
       <span class="res-label">${label}</span>
-      <span class="res-num${negClass}">${round(Math.min(value, RES_CAP))}%${note}</span>
+      <span class="res-num${negClass}">${round(Math.min(value, cap))}%${capNote}${note}</span>
     </div>
     <div class="bar"><div class="fill" style="width:${pct}%"></div></div>
   </div>`;
@@ -620,11 +708,11 @@ function renderTotals() {
     <h3 class="sect">Combat Stats</h3>${combat}
     <h3 class="sect">Resistances</h3>
     ${penLine}
-    ${resBarHTML("Fire", "fire", t.res.fire)}
-    ${resBarHTML("Cold", "cold", t.res.cold)}
-    ${resBarHTML("Lightning", "light", t.res.light)}
-    ${resBarHTML("Chaos", "chaos", t.res.chaos)}
-    <p class="cap-note">Cap shown at ${RES_CAP}%. Anything beyond is overcap — a buffer against curses, exposure and the next act's penalty, not extra mitigation.</p>`;
+    ${resBarHTML("Fire", "fire", t.res.fire, t.caps.fire)}
+    ${resBarHTML("Cold", "cold", t.res.cold, t.caps.cold)}
+    ${resBarHTML("Lightning", "light", t.res.light, t.caps.light)}
+    ${resBarHTML("Chaos", "chaos", t.res.chaos, t.caps.chaos)}
+    <p class="cap-note">Default cap ${RES_CAP}%; Maximum Resistance mods raise it, to ${RES_HARD_CAP}% at most. Anything beyond your cap is overcap — a buffer against curses, exposure and the next act's penalty, not extra mitigation.</p>`;
 
   document.querySelectorAll("#setToggle button").forEach(b =>
     b.classList.toggle("on", Number(b.dataset.set) === state.activeSet));
@@ -743,7 +831,7 @@ document.getElementById("resetAll").addEventListener("click", () => {
   state.campaign = {
     stage: 0,
     bonuses: {},
-    choices: { titan: "charm", venom: "stun", pillars: "kochai" },
+    choices: { titan: "charm", venom: "stun", justice: "flaskmana", sharkfin: "kaom", ngamahu: "str", tasalio: "int", tawhoa: "dex" },
     custom: Array.from({ length: CUSTOM_COUNT }, () => ({ stat: "", value: "" })),
   };
   save();
